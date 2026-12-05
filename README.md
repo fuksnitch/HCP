@@ -1,6 +1,6 @@
 # Конструктор историй болезни
 
-**[Открыть конструктор](https://hcp-history-builder.plushbugle5.chatgpt.site/builder)** · [Вход владельца](https://hcp-history-builder.plushbugle5.chatgpt.site/admin)
+**[Открыть конструктор](https://fuksnitch.github.io/HCP/)** · [Вход владельца](https://hcp-history-builder.plushbugle5.chatgpt.site/admin)
 
 Веб-приложение для работы с шаблонами хирургических историй болезни и контрольных осмотров. В форме можно выбрать несколько операций, заполнить данные случая, сверить варианты формулировок и скачать редактируемый DOCX.
 
@@ -99,7 +99,7 @@ GitHub Pages раздаёт страницу входа и публичную ф
 ```sh
 npm ci
 npm run build:hosted
-npm run build:pages -- https://hcp-history-builder.plushbugle5.chatgpt.site
+npm run build:pages -- https://hcp-history-builder.plushbugle5.chatgpt.site --branch-root
 ```
 
-Артефакт Pages — содержимое `dist-pages/` в ветке `gh-pages`. Серверный артефакт — `dist/server/index.js` и `dist/.openai/hosting.json`. В Sites нужно создать секреты `HISTORY_OWNER_HASH` и `HISTORY_SESSION_SECRET` (64 шестнадцатеричных символа). Для размещённого сервера используйте `tools/hash-hosted-password.js`, передавая пароль через stdin. Локальный Node.js-сервер использует исходный `tools/hash-password.js` и scrypt. Библиотека Sites хранится в объекте `templates.json` в R2. Смена секрета завершает размещённые сеансы после повторного развёртывания.
+GitHub Pages публикует корень ветки `feature/history-builder`. Команда с `--branch-root` обновляет `index.html` и `builder.html`, которые используют ресурсы из `public/`. Без этого флага сборка складывает самостоятельный комплект в `dist-pages/`. Серверный артефакт — `dist/server/index.js` и `dist/.openai/hosting.json`. В Sites нужно создать секреты `HISTORY_OWNER_HASH` и `HISTORY_SESSION_SECRET` (64 шестнадцатеричных символа). Для размещённого сервера используйте `tools/hash-hosted-password.js`, передавая пароль через stdin. Локальный Node.js-сервер использует исходный `tools/hash-password.js` и scrypt. Библиотека Sites хранится в объекте `templates.json` в R2. Смена секрета завершает размещённые сеансы после повторного развёртывания.
