@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Редактор библиотеки · Истории болезни</title>
+  <link rel="stylesheet" href="/site.css">
+  <script type="module" src="/admin.js"></script>
+</head>
+<body>
+  <main class="admin">
+    <nav><a href="/">Конструктор историй</a><button id="logout" type="button" hidden>Выйти</button></nav>
+    <h1>Библиотека шаблонов</h1>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <form id="login" hidden>
+      <label>Пароль владельца<input id="password" type="password" autocomplete="current-password" required maxlength="512"></label>
+      <button class="primary">Войти</button>
+    </form>
+    <div id="editor" hidden>
+      <p id="versions"></p>
+      <div class="toolbar">
+        <button class="primary" id="save" type="button">Сохранить черновик шаблона</button>
+        <button id="publish" type="button">Опубликовать</button>
+        <a class="button" id="preview" href="/preview" target="_blank" rel="noopener">Предпросмотр сохранённой версии</a>
+        <button id="rollback" type="button">Откатить публикацию</button>
+      </div>
+      <div class="toolbar">
+        <button id="export" type="button">Экспорт JSON</button>
+        <label>Импорт JSON в черновик<input id="import" type="file" accept=".json,application/json"></label>
+      </div>
+      <div class="edit-layout">
+        <section class="templates">
+          <h2>Операции</h2>
+          <label>Найти шаблон<input id="search" type="search" autocomplete="off"></label>
+          <label>Шаблон<select id="operations"></select></label>
+          <div class="toolbar">
+            <button id="create" type="button">Создать</button>
+            <button id="duplicate" type="button">Дублировать</button>
+          </div>
+        </section>
+        <section>
+          <h2>Карточка операции</h2>
+          <p>Правьте только шаблоны. Удалите имена, контакты и сведения о пациентах перед загрузкой библиотеки.</p>
+          <div id="operationForm"></div>
+        </section>
+      </div>
+      <details id="advanced">
+        <summary>Общие поля, порядок блоков и справочники</summary>
+        <p>Редактируйте в JSON. Общие поля доступны в форме каждого случая. Блоки можно добавить, переместить, скрыть или заменить по номеру абзаца и условию.</p>
+        <label>Общие поля <code>fields</code><textarea id="fields" rows="6" spellcheck="false"></textarea></label>
+        <label>Блоки документов <code>blocks</code><textarea id="blocks" rows="8" spellcheck="false"></textarea></label>
+        <label>Справочник<select id="collections"></select></label>
+        <label>Содержимое справочника<textarea id="collectionData" rows="12" spellcheck="false"></textarea></label>
+      </details>
+    </div>
+  </main>
+</body>
+</html>

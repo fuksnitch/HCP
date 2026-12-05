@@ -1,0 +1,33 @@
+:root {font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#202e29;background:#f4f4ee;--ink:#202e29;--muted:#4d635a;--accent:#23685f;--border:#d6e0da;--paper:#fff;--soft:#e9f0ea}
+* {box-sizing:border-box}
+body {margin:0}
+[hidden] {display:none!important}
+main {padding:clamp(20px,5vw,56px);margin:auto}
+.home {max-width:1080px;padding-top:clamp(40px,12vh,140px)}
+.admin {max-width:1140px}
+h1 {font-size:clamp(36px,6vw,64px);line-height:1.03;letter-spacing:-.05em;margin:22px 0}
+h2 {font-size:21px;letter-spacing:-.02em;margin:0 0 12px}
+p {line-height:1.55;color:var(--muted)}
+.home > p {max-width:49ch;font-size:clamp(16px,2vw,21px)}
+.tiles,.edit-layout {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:32px 0}
+.edit-layout {grid-template-columns:minmax(0,240px) minmax(0,1fr);align-items:start}
+.tiles section,.edit-layout section,details,#login {padding:clamp(16px,3vw,28px);border:1px solid var(--border);background:var(--paper);border-radius:16px}
+.tiles section:nth-child(2) {background:var(--soft)}
+button,.button {font:600 14px/1.25 system-ui;color:var(--ink);background:var(--paper);border:1px solid #b4c8bf;border-radius:8px;padding:10px 14px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none;cursor:pointer}
+button.primary,.button.primary {color:#fff;background:var(--accent);border-color:var(--accent)}
+button:disabled {opacity:.55;cursor:default}
+a {color:var(--accent)}
+:focus-visible {outline:3px solid #317e74;outline-offset:3px}
+label {display:block;font-weight:600;margin:12px 0}
+input,select,textarea {font:inherit;font-size:16px;max-width:100%;display:block;margin-top:5px;padding:9px;border:1px solid #b4c8bf;border-radius:8px;color:var(--ink);background:white}
+input:not([type=checkbox]),select,textarea {width:100%}
+input[type=checkbox] {display:inline;width:18px;height:18px;vertical-align:middle;margin:0 9px 0 0}
+textarea {resize:vertical}
+textarea[spellcheck=false] {font-family:monospace;font-weight:400}
+.toolbar,nav {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+nav {justify-content:space-between}
+#login {max-width:440px}
+#notice {min-height:1.5em}
+#notice.error {color:#a32929}
+summary {cursor:pointer;font-weight:600}
+@media(max-width:700px) {.tiles,.edit-layout {grid-template-columns:1fr}.toolbar {align-items:flex-start}}
