@@ -1,0 +1,43 @@
+:root, :root[data-theme=teal] {
+  --accent: #23685f;
+  --accent2: #36887b;
+  --bg: #f5f5ef;
+  --desk: #eceee9;
+  --panel: #fafaf6;
+  --r: 16px;
+}
+[hidden] {display:none!important}
+.workspace-links {font-size:12px;color:var(--muted);margin-top:4px}
+.workspace-links a {color:var(--accent);text-underline-offset:3px}
+.privacy-note {font-size:13px;line-height:1.5;color:var(--muted);margin:0 0 14px;padding:10px 12px;background:var(--soft);border-radius:8px}
+.comparison {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px;margin:6px 0;align-items:start}
+.comparison > [data-block] {display:block;margin:0!important;min-height:34px;padding:6px!important;border-bottom:1px solid #dce3de;white-space:pre-wrap;overflow-wrap:anywhere}
+.comparison > [data-block][data-modified] {border-bottom-color:var(--accent);background:#f5faf8}
+.comparison > [data-block]:focus {outline:2px solid var(--accent);outline-offset:1px}
+.candidate {border:1px solid #dce3de;border-radius:8px;background:#f4f6f1;padding:6px 9px;overflow-wrap:anywhere}
+.candidate > summary {font:600 12px/1.5 var(--ui);color:#35574d;cursor:pointer}
+.candidate > p {margin:6px 0!important;white-space:pre-wrap}
+.accept-block {margin:6px 0 2px}
+.library-field {display:flex;gap:8px;align-items:center;margin:8px 0}
+#loadError {margin:2rem;max-width:40rem}
+@media(max-width:650px) {
+  .comparison {grid-template-columns:minmax(0,1fr);gap:3px;margin:10px 0}
+  .comparison > [data-block] {min-height:40px}
+  .candidate > summary,.accept-block {min-height:32px;align-content:center}
+  input:not([type=checkbox]):not([type=radio]),select,textarea {font-size:16px!important}
+}
+@media print {
+  .candidate {display:none!important}
+  .comparison {display:contents}
+  .comparison > [data-block] {border:0;background:none!important;min-height:0;padding:0!important}
+}
+.reveal-template {margin-left:6px;line-height:1.2}
+@media print {.reveal-template {display:none!important}}
+@media(max-width:900px) {
+  html {scroll-padding-top:64px}
+  body[data-mobile=docs] #main {scroll-margin-top:64px}
+  .p-head > div:nth-child(2) {min-width:0}
+}
+.comparison-legend {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px;color:var(--muted);font-size:12px;font-weight:650;margin-bottom:8px}
+.comparison > [contenteditable]:empty::before {content:"Введите текст";font:12px var(--ui);color:#587067;pointer-events:none}
+@media(max-width:650px), print {.comparison-legend {display:none}}
