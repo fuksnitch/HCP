@@ -1,6 +1,6 @@
-import {readFileSync} from "node:fs";
+import seed from "./data/library.json" with {type: "json"};
 
-export const seed = JSON.parse(readFileSync(new URL("./data/library.json", import.meta.url)));
+export {seed};
 const originals = new Map(seed.operations.map(operation => [operation.id, operation]));
 const idPattern = /^[a-z][a-z0-9_]{0,63}$/;
 const forbidden = new Set(["__proto__", "prototype", "constructor"]);

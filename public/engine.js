@@ -1,6 +1,6 @@
-import {snapshot} from "/snapshot.js";
-import {wrun, wrunsOf} from "/word-runs.js";
-import {safeDocument, applyRules, applyBlockRules, renderLibraryFields, resetLibraryFields, blankBlock, blockFingerprint, restoreBlock, compareBlock, exportBody, showTemplateOptions} from "/review.js";
+import {snapshot} from "./snapshot.js";
+import {wrun, wrunsOf} from "./word-runs.js";
+import {safeDocument, applyRules, applyBlockRules, renderLibraryFields, resetLibraryFields, blankBlock, blockFingerprint, restoreBlock, compareBlock, exportBody, showTemplateOptions} from "./review.js";
 
 "use strict";
 /* =====================================================================
