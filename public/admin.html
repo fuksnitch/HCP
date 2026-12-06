@@ -18,15 +18,11 @@
     </form>
     <div id="editor" hidden>
       <p id="versions"></p>
-      <div class="toolbar">
-        <button class="primary" id="save" type="button">Сохранить черновик шаблона</button>
+      <p id="unsaved" class="field-hint" hidden>Есть несохранённые правки.</p>
+      <div class="toolbar editor-actions">
+        <button class="primary" id="save" type="button">Сохранить черновик</button>
         <button id="publish" type="button">Опубликовать</button>
-        <a class="button" id="preview" href="/preview" target="_blank" rel="noopener">Предпросмотр сохранённой версии</a>
-        <button id="rollback" type="button">Откатить публикацию</button>
-      </div>
-      <div class="toolbar">
-        <button id="export" type="button">Экспорт JSON</button>
-        <label>Импорт JSON в черновик<input id="import" type="file" accept=".json,application/json"></label>
+        <a class="button" id="preview" href="/preview" target="_blank" rel="noopener">Предпросмотр</a>
       </div>
       <div class="edit-layout">
         <section class="templates">
@@ -34,18 +30,23 @@
           <label>Найти шаблон<input id="search" type="search" autocomplete="off"></label>
           <label>Шаблон<select id="operations"></select></label>
           <div class="toolbar">
-            <button id="create" type="button">Создать</button>
+            <button id="create" type="button">Добавить операцию</button>
             <button id="duplicate" type="button">Дублировать</button>
           </div>
         </section>
         <section>
           <h2>Карточка операции</h2>
-          <p>Правьте только шаблоны. Удалите имена, контакты и сведения о пациентах перед загрузкой библиотеки.</p>
+          <p class="field-hint">Сохраните черновик для предпросмотра. Нажмите «Опубликовать», чтобы коллеги увидели правку.</p>
           <div id="operationForm"></div>
         </section>
       </div>
       <details id="advanced">
-        <summary>Общие поля, порядок блоков и справочники</summary>
+        <summary>Настройки библиотеки</summary>
+        <div class="toolbar">
+          <button id="rollback" type="button">Откатить публикацию</button>
+          <button id="export" type="button">Экспорт JSON</button>
+        </div>
+        <label>Импорт JSON в черновик<input id="import" type="file" accept=".json,application/json"></label>
         <p>Редактируйте в JSON. Общие поля доступны в форме каждого случая. Блоки можно добавить, переместить, скрыть или заменить по номеру абзаца и условию.</p>
         <label>Общие поля <code>fields</code><textarea id="fields" rows="6" spellcheck="false"></textarea></label>
         <label>Блоки документов <code>blocks</code><textarea id="blocks" rows="8" spellcheck="false"></textarea></label>

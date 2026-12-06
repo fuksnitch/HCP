@@ -573,6 +573,7 @@ function lipoOp(c,zones){
   const back=zones.some(z=>z.back), front=zones.some(z=>!z.back), face=zones.some(z=>z.face), body=zones.some(z=>!z.face);
   const pos=back&&front?"на животе, затем на спине":(back?"на животе":"на спине");
   const o=Object.assign({},LIPO,{key:"lipo",dur:zones.reduce((m,z)=>m+(z.dur||30),0),
+    diagnosis:OPS.lipo.diagnosis,
     name:sub(LIPO.name),complaint:sub(LIPO.complaint),local:sub(LIPO.local),diag:sub(LIPO.diag),
     protocol:sub(LIPO.protocol).replace("{POS}",pos).replace("{INF}",c.lipoInf||"____").replace("{ASP}",c.lipoAsp||"____"),
     abdomen:zones.some(z=>z.abd),beh2:[...LIPO.beh2]});
@@ -593,6 +594,7 @@ function opList(c){
     const op=Object.assign({key:k,protocol:"",local:"",diag:"",complaint:"",tail:""},o);
     const options=optOf(k);
     if(o.apply)o.apply(op,options);
+    if(op.fixedProtocol)op.protocol=o.protocol||"";
     applyRules(op, options);   /* параметры операции меняют название, описание, диагноз */
     out.push(op);});
   const hasLipo=zones.length>0;
@@ -692,7 +694,7 @@ function protocolParas(c,ops){
   const out=[];
   const intro=c.A.intro+" после трехкратной обработки операционного поля растворами антисептиков ";
   ops.forEach(o=>{
-    if(o.key==="custom"){out.push(...linesOf(o.protocolText));return;}
+    if(o.key==="custom"||o.base===null||o.fixedProtocol){out.push(...linesOf(o.protocolText));return;}
     let paras=o.protocolText.split("\n");
     if(c.anest==="local")paras=paras.map(p=>p.replace(/^Под общей анестезией/,"Под местной анестезией"));
     if(!out.length){ if(!/^Под /.test(paras[0]))paras[0]=intro+lcFirst(paras[0]); }
@@ -1620,10 +1622,11 @@ function typicalDiagnosis(c,op){
     return c.custom.dx?{operation:op.key,text:c.custom.dx,code:c.custom.dxCode}:null;
   }
   const opts=optOf(op.key);
-  const editableDiagnosis = op.diagnosis || (op.diagOverride || op.base === null ? (op.diag || "").match(/^([A-Z]\d{2}(?:\.[A-Z0-9]+)?)\s+(.+)$/u)?.slice(1) || ["",op.diag || ucFirst(op.name)] : null);
+  const editableDiagnosis = op.diagnosis || (op.diagOverride || op.base === null ? (op.diag || "").match(/^([A-Z]\d{2}(?:\.[A-Z0-9]+)?)\s+(.+)$/u)?.slice(1) || ["",op.diag || ""] : null);
   if(editableDiagnosis){
     const [code,text]=editableDiagnosis;
-    return {operation:op.key,text,code:ICD_REFERENCE[code]?code:"",site:"",side:""};
+    return text.trim()?{operation:op.key,text,code:codeFormat.test(code)?code:"",
+      site:op.key==="lipo"?c.lipoZones.map(z=>z.label).join(", "):"",side:""}:null;
   }
   let [code,text]=TYPICAL_DIAGNOSES[op.key]||TYPICAL_DIAGNOSES[op.base]||["",ucFirst(op.name)];
   let site="",side="";

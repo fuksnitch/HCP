@@ -141,12 +141,30 @@ def main():
             owner.goto(base + "/admin")
             owner.locator("#password").fill(PASSWORD)
             owner.get_by_role("button", name="Войти").click()
+            owner.locator("#operations").select_option("mastopexy")
+            expect(owner.locator("#op-opts")).to_be_hidden()
+            expect(owner.locator("#import")).to_be_hidden()
+            expect(owner.locator("#op-diagnosis")).not_to_have_value("")
+            owner.locator("#op-protocol").fill("Синтетическая правка протокола действующей операции.")
+            owner.locator("#create").click()
+            new_id = owner.locator("#op-id").input_value()
+            expect(owner.locator("#op-label")).to_have_value("")
+            owner.locator("#op-label").fill("Синтетическая новая операция")
+            owner.locator("#op-diagnosis").fill("Синтетический диагноз")
+            owner.locator("#op-diagnosis-code").fill("Q99.9")
+            owner.locator("#op-local").fill("Синтетический локальный статус")
+            owner.locator("#op-protocol").fill("Синтетический протокол новой операции.")
+            owner.locator("#operations").select_option("hardware_rem")
+            owner.locator("#op-protocol").fill("Синтетический единый протокол.")
+            owner.locator("#operation-settings summary").click()
+            owner.locator("#op-fixedProtocol").check()
             owner.locator("#operations").select_option("mastopexy_aug")
             owner.locator("#duplicate").click()
             operation_id = owner.locator("#op-id").input_value()
             owner.locator("#op-label").fill("Синтетическая мастопексия с имплантами")
-            owner.locator("#op-name").fill("синтетическая мастопексия с имплантами")
             owner.locator("#op-protocol").fill("Синтетический протокол базового варианта.")
+            owner.locator("#operation-settings summary").click()
+            owner.locator("#op-name").fill("синтетическая мастопексия с имплантами")
             owner.locator("#op-opts").fill(json.dumps([
                 {"id":"test_flag","type":"check","label":"Вариант синтетического примера","def":False},
                 {"id":"test_text","type":"text","label":"Параметр примера","def":"","showWhen":{"field":"test_flag","equals":True}},
@@ -178,6 +196,20 @@ def main():
             expect(old.locator("#libraryVersion")).to_have_text("Версия 1")
             assert old.locator(f'#ops label.op input[value="{operation_id}"]').count() == 0
             assert api.get(base + "/api/library").json()["version"] == 2
+            saved_templates = {op["id"]: op for op in api.get(base + "/api/library").json()["library"]["operations"]}
+            assert saved_templates["mastopexy"]["protocol"] == "Синтетическая правка протокола действующей операции."
+            assert "diagnosis" not in saved_templates["mastopexy"]
+            assert saved_templates[new_id]["name"] == "Синтетическая новая операция"
+            new_case = desktop.new_page()
+            open_builder(new_case, base, "Версия 2")
+            new_data = operations(new_case, [new_id])
+            assert new_data["diagnosis"] == "Q99.9 · Синтетический диагноз"
+            assert new_data["local"] == "Синтетический локальный статус"
+            assert new_data["protocol"] == "Синтетический протокол новой операции."
+            open_builder(new_case, base, "Версия 2")
+            fixed_data = operations(new_case, ["hardware_rem"], changes={"opt_hardware_rem_device": "splint"})
+            assert fixed_data["protocol"] == "Синтетический единый протокол."
+            new_case.close()
 
             requests = []
             public.on("request", lambda request: requests.append((request.method, request.url, request.post_data)))
