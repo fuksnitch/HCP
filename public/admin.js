@@ -1,3 +1,5 @@
+import {editVariants} from "./admin-variants.js";
+
 const $ = id => document.getElementById(id);
 const serialize = value => JSON.stringify(value, null, 2);
 let state;
@@ -27,7 +29,6 @@ function notice(message, error = false) {
 function updateButtons() {
   $("publish").disabled = dirty || !state?.hasDraft;
   $("rollback").disabled = dirty || !state?.previousVersion;
-  $("preview").setAttribute("aria-disabled", String(dirty));
   $("unsaved").hidden = !dirty;
 }
 function setDirty(value) {
@@ -141,6 +142,7 @@ function showOperation() {
     for (const [id, label] of recommendations) control(id, label, operation[id]?.join("\n"), {rows:4,parent:other});
   }
 
+  const variants = lipo ? null : fold(form, "operation-variants", "Поля, варианты и условия");
   const settings = fold(form, "operation-settings", "Дополнительные настройки операции");
   control("id", "ID шаблона", operation.id, {parent:settings}).readOnly = true;
   control("name", "Другое название в документах", content.name === operation.label ? "" : content.name,
@@ -154,9 +156,11 @@ function showOperation() {
   control("harvest", "Текст о заборе жира", operation.harvest, {rows:3,parent:settings});
   control("diag", "Исходная формулировка для встроенных вариантов", operation.diag, {rows:2,parent:settings});
   for (const [id, label] of flags) control(id, label, operation[id], {type:"checkbox",parent:settings});
+  const json = fold(settings, "operation-json", "Дополнительно / JSON");
   for (const [id, label, rows] of jsonFields) {
-    control(id, label, operation[id] === undefined ? "" : serialize(operation[id]), {rows,parent:settings}).spellcheck = false;
+    control(id, label, operation[id] === undefined ? "" : serialize(operation[id]), {rows,parent:json}).spellcheck = false;
   }
+  editVariants(variants, {opts:$("op-opts"),rules:$("op-rules"),protocol:$("op-protocol")}, !!operation.base);
 }
 
 function writeOperation() {
@@ -321,7 +325,26 @@ function addOperation(copy) {
 $("preview").addEventListener("click", event => {
   if (!dirty) return;
   event.preventDefault();
-  notice("Сохраните черновик, чтобы увидеть изменения в предпросмотре.", true);
+  let draft;
+  try {
+    draft = structuredClone(gather());
+  } catch (error) {
+    notice(error.message, true);
+    return;
+  }
+  const popup = window.open("/preview#working", "_blank");
+  if (!popup) {
+    notice("Разрешите открыть вкладку предпросмотра в браузере.", true);
+    return;
+  }
+  function transfer(event) {
+    if (event.origin !== location.origin || event.source !== popup || event.data !== "hcp:preview-ready") return;
+    window.removeEventListener("message", transfer);
+    clearTimeout(expires);
+    popup.postMessage({type:"hcp:preview-library", library:draft}, location.origin);
+  }
+  window.addEventListener("message", transfer);
+  const expires = setTimeout(() => window.removeEventListener("message", transfer), 15000);
 });
 action("create", () => addOperation(false));
 action("duplicate", () => addOperation(true));

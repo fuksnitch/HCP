@@ -38,3 +38,9 @@ summary {cursor:pointer;font-weight:600}
 @media(max-width:520px) {.operation-title,.operation-diagnosis {grid-template-columns:1fr;gap:0}}
 #notice:empty {display:none}
 .editor-actions {position:sticky;top:0;z-index:1;padding:10px 0;background:#f4f4ee}
+#operation-variants fieldset {min-width:0;margin:12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:8px}
+#operation-variants legend {font-weight:650;padding:0 6px}
+#operation-variants h3 {margin:20px 0 8px;font-size:1rem}
+#operation-variants .toolbar label {margin:0;flex:1}
+#operation-variants .toolbar {align-items:end;margin-top:12px}
+#operation-variants fieldset > button {min-height:36px;margin-top:6px}

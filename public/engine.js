@@ -1,6 +1,6 @@
 import {snapshot} from "./snapshot.js";
 import {wrun, wrunsOf} from "./word-runs.js";
-import {safeDocument, applyRules, applyBlockRules, renderLibraryFields, resetLibraryFields, blankBlock, blockFingerprint, restoreBlock, compareBlock, exportBody, showTemplateOptions} from "./review.js";
+import {safeDocument, applyRules, applyBlockRules, renderLibraryFields, resetLibraryFields, blankBlock, blockFingerprint, restoreBlock, compareBlock, exportBody, showTemplateOptions, stripReviewChrome} from "./review.js";
 
 "use strict";
 /* =====================================================================
@@ -1092,7 +1092,7 @@ function buildDischarge(c,ops,copyNum){
   if(!full&&c.rehab)T.rehab.forEach((t,i)=>h+=P(i===0?'<b>'+esc(t)+'</b>':esc(t)));
   if(extRec.length){h+=P('<b>Рекомендации '+esc(specOf(c.ext.position))+':</b>');extRec.forEach(t=>h+=P(medicationHtml(t)));}
   h+=signBlock(c,!full);
-  h+=PR('<b>'+fmtDate(Dend)+' '+hmToText(c.tDisch)+'</b>');
+  h+=PR('<b>'+fmtDate(Dend)+' '+hmToText(c.tDisch)+'</b>').replace("<p ",'<p data-doc-part="Дата и время выписки" ');
   return docShell("Выписной эпикриз – "+(full?"экземпляр 1 (в историю)":"экземпляр 2 (пациенту)"),h,"discharge:"+copyNum);
 }
 
@@ -2032,13 +2032,13 @@ function adjustTimes(c,ops){
 /* ---------- что не заполнено (баннер над листами и вопрос перед выгрузкой) ---------- */
 function missingItems(c,ops){
   const m=[], push0=m.push.bind(m);
-  m.push=(t,f)=>push0({t,f});
+  m.push=(t,f,kind="missing")=>push0({t,f,kind});
   const main=c.coding.main;
   if(!main)m.push("основной диагноз",c.manualOnly?"customDx":"opDiagnosisEdit");
   if(c.custom){
     if(!c.custom.protocol)m.push("описание операции","customProtocol");
-    if(val("customDxCode")&&!c.custom.dxCode)m.push("формат кода МКБ-10","customDxCode");
-    if(val("customService")&&!c.custom.service)m.push("формат кода услуги","customService");
+    if(val("customDxCode")&&!c.custom.dxCode)m.push("формат кода МКБ-10","customDxCode","check");
+    if(val("customService")&&!c.custom.service)m.push("формат кода услуги","customService","check");
   }
   if(!c.fio)m.push("ФИО пациента","fio");
   if(!c.card)m.push("номер карты","card");
@@ -2053,7 +2053,7 @@ function missingItems(c,ops){
     if(c.bloodLoss===BLANK)m.push("кровопотеря","bloodLoss");
   }
   if(!val("tOpEnd"))m.push("фактическое окончание операции","tOpEnd");
-  if(opTimes(c,ops).dur===0)m.push("начало и окончание операции совпадают","tOpEnd");
+  if(opTimes(c,ops).dur===0)m.push("начало и окончание операции совпадают","tOpEnd","check");
   for(const [label,fields] of [
     ["при поступлении",VITAL_FIELDS.adm],
     ["после операции",VITAL_FIELDS.post],
@@ -2062,15 +2062,15 @@ function missingItems(c,ops){
     const field=Object.values(fields).find(id=>!val(id));
     if(field)m.push("показатели "+label,field);
   }
-  if(!c.overnight&&dayOffset(c.timeline.discharge)>0)m.push("выписка перенесена на следующие сутки","overnight");
+  if(!c.overnight&&dayOffset(c.timeline.discharge)>0)m.push("выписка перенесена на следующие сутки","overnight","check");
   const recommendations=recModel(c,ops);
   AUTO_IDS.filter(id=>!c.manualOnly&&id!=="exLife"&&(c.doc2||!id.endsWith("2"))&&autoTextChanged(id))
-    .forEach(id=>m.push("ручная правка: "+$("l_"+id).textContent,id));
-  if(recommendations.conflicts.length)m.push("различающиеся назначения","recMed");
+    .forEach(id=>m.push("ручная правка: "+$("l_"+id).textContent,id,"conflict"));
+  if(recommendations.conflicts.length)m.push("различающиеся назначения","recMed","check");
   if(c.consult){
     if(!c.dConsult)m.push("дата консультации","dConsult");
-    if(c.dConsult&&c.dConsult>c.dop)m.push("консультация позже операции","dConsult");
-    if(c.dConsult2&&c.dConsult2>c.dop)m.push("консультация второго врача позже операции","dConsult2");
+    if(c.dConsult&&c.dConsult>c.dop)m.push("консультация позже операции","dConsult","check");
+    if(c.dConsult2&&c.dConsult2>c.dop)m.push("консультация второго врача позже операции","dConsult2","check");
   }
   if(c.doctor===BLANK)m.push("оперирующий врач","doctorSel");
   if(c.anest&&c.anest!=="local"){if(c.anesth===BLANK)m.push("анестезиолог","anesthSel");if(c.anesNurse===BLANK)m.push("сестра-анестезист","anesNurseSel");}
@@ -2088,19 +2088,41 @@ function missingItems(c,ops){
     if(!c.ext.op)m.push("его операция","extOp");
     if(!c.ext.proto.trim())m.push("его протокол","extProto");
   }
-  if(hmToMin(c.tPreop)<hmToMin(c.tPrimary))m.push("время: предоперационный эпикриз раньше первичного осмотра","tPreop");
-  if(hmToMin(c.tPreop)>=hmToMin(c.opStart))m.push("время: предоперационный эпикриз позже начала операции","tPreop");
+  if(hmToMin(c.tPreop)<hmToMin(c.tPrimary))m.push("время: предоперационный эпикриз раньше первичного осмотра","tPreop","check");
+  if(hmToMin(c.tPreop)>=hmToMin(c.opStart))m.push("время: предоперационный эпикриз позже начала операции","tPreop","check");
   return m;
+}
+function exportBlocker(){
+  if(!rendered||!docSheets.length)return {
+    text:"Комплект ещё не собран. Выберите хотя бы одну операцию.",
+    action:"К выбору операции", follow:()=>jumpToField("opFilter")
+  };
+  if(blockConflicts.length)return {
+    text:"Комплект нельзя выгрузить, пока не разрешены конфликты ручных правок.",
+    action:"К конфликту", follow:()=>jumpToConflict(blockConflicts[0])
+  };
+  if(!$("docs").querySelector("[data-modified]"))return {
+    text:"Черновик пуст. Заполните хотя бы один абзац или перенесите в него сверенный вариант.",
+    action:"К первому документу", follow:()=>jumpToDoc(docSheets[0])
+  };
+  return null;
 }
 function allowExport(){
   flushPreview();
-  if(!rendered||!$("docs").querySelector("[data-modified]")){toast("Перенесите или заполните хотя бы один абзац черновика","warn");return false;}
-  if(blockConflicts.length){
-    toast("Сначала разрешите конфликты ручных правок","warn");
-    $("editBanner").scrollIntoView({block:"nearest"});
-    return false;
+  if(mode==="exam"){
+    if(!rendered||!$("docs").querySelector("[data-modified]")){toast("Перенесите или заполните хотя бы один абзац черновика","warn");return false;}
+    if(blockConflicts.length){
+      toast("Сначала разрешите конфликты ручных правок","warn");
+      $("editBanner").scrollIntoView({block:"nearest"});
+      return false;
+    }
+    return true;
   }
-  return true;
+  const problem=exportBlocker();
+  if(!problem)return true;
+  showExportProblem(problem);
+  openReview();
+  return false;
 }
 function updateHints(c,ops,miss){
   renderSelChips();renderScen();
@@ -2166,12 +2188,14 @@ const docEdits=new Map();
 let blockConflicts=[], rendered=null, timer=null;
 const compactReader=matchMedia("(max-width: 900px)");
 const preview=$("main"), docToolbar=$("toolbar"), docNav=$("docnav");
+const dataScroller=document.querySelector(".p-scroll");
 let docSheets=[], navFrame=null;
 const readingLine=()=>docToolbar.getBoundingClientRect().bottom+12;
+const pageScrollsDocuments=()=>compactReader.matches&&mode==="exam";
 function currentSheet(){
   if(!docSheets.length||!preview.getClientRects().length)return null;
   const line=readingLine();
-  const scrollBox=compactReader.matches?document.documentElement:preview;
+  const scrollBox=pageScrollsDocuments()?document.documentElement:preview;
   if(scrollBox.scrollTop>0&&scrollBox.scrollTop+scrollBox.clientHeight>=scrollBox.scrollHeight-2)
     return docSheets.at(-1);
   let current=docSheets[0];
@@ -2198,9 +2222,9 @@ function scheduleDocNav(){
   navFrame=requestAnimationFrame(()=>{navFrame=null;syncDocNav();});
 }
 function jumpToDoc(sheet,offset=0){
-  const compact=compactReader.matches;
-  const scroller=compact?window:preview;
-  const currentTop=compact?window.scrollY:preview.scrollTop;
+  const page=pageScrollsDocuments();
+  const scroller=page?window:preview;
+  const currentTop=page?window.scrollY:preview.scrollTop;
   const top=currentTop+sheet.getBoundingClientRect().top-readingLine()-offset;
   scroller.scrollTo({top,behavior:"instant"});
 }
@@ -2219,13 +2243,130 @@ function buildNav(anchor){
   if(anchor&&preview.getClientRects().length){
     const sheet=docSheets.find(doc=>doc.dataset.key===anchor.key);
     if(sheet)jumpToDoc(sheet,anchor.offset);
-    else (compactReader.matches?window:preview).scrollTo({top:0,behavior:"instant"});
+    else (pageScrollsDocuments()?window:preview).scrollTo({top:0,behavior:"instant"});
   }
   syncDocNav();
 }
 preview.addEventListener("scroll",scheduleDocNav,{passive:true});
 window.addEventListener("scroll",scheduleDocNav,{passive:true});
 window.addEventListener("resize",scheduleDocNav);
+// Use the generated document keys so tips only reference documents in this case.
+const usesByField={
+  height:["admission","preop","caprini"], weight:["admission","preop","caprini"],
+  blood:["operation"], labs:["preop","discharge"],
+  allergy:["consult","admission","preop","discharge"], therapy:["consult","admission","preop","discharge"],
+  opDiagnosisEdit:["consult","admission","preop","operation","ward","discharge"],
+  customDx:["consult","admission","preop","operation","ward","discharge"], customDxCode:["consult","admission","preop","operation","ward","discharge"],
+  local1:["consult:one","admission","preop","discharge"], local2:["consult:two","admission","preop","discharge"],
+  tOpEnd:["operation","ward","discharge"], tPreop:["preop"],
+  overnight:["ward","discharge"], recMed:["discharge"], dConsult:["consult"], dConsult2:["consult:two"],
+  doctorSel:["*"], anesthSel:["operation"], anesNurseSel:["operation"],
+  extName:["consult:external","operation","discharge"], extOp:["consult:external","admission","preop","operation","discharge"],
+  ops2List:["consult","admission","preop","operation","discharge"], lipoZones:["*"],
+};
+function issueDocuments(field){
+  const sections=usesByField[field]||
+    (["fio","card","dob"].includes(field) ? ["*"] :
+      Object.values(VITAL_FIELDS.adm).includes(field) ? ["admission","preop","discharge"] :
+      Object.values(VITAL_FIELDS.post).includes(field) ? ["ward:day","ward:evening"] :
+      Object.values(VITAL_FIELDS.disch).includes(field) ? ["ward:morning","discharge"] : ["operation"]);
+  return docSheets.filter(sheet=>sections.some(section=>
+    section==="*"||sheet.dataset.key===section||sheet.dataset.key.startsWith(section+":")));
+}
+function reviewButton(copy,action){
+  const button=document.createElement("button");
+  button.type="button";
+  button.className="review-link";
+  button.textContent=copy;
+  button.addEventListener("click",action);
+  return button;
+}
+function reviewRow(button,context){
+  const item=document.createElement("li");
+  item.append(button);
+  if(context){
+    const small=document.createElement("span");
+    small.className="review-location";
+    small.textContent=context;
+    item.append(small);
+  }
+  return item;
+}
+function openReview(){
+  flushPreview();
+  setMobileView("docs");
+  const summary=$("reviewSummary");
+  jumpToDoc(summary);
+  summary.focus({preventScroll:true});
+}
+function showExportProblem(problem){
+  const box=$("exportProblem");
+  box.hidden=!problem;
+  box.replaceChildren();
+  if(problem)box.append(problem.text,reviewButton(problem.action,problem.follow));
+}
+function jumpToConflict(conflict){
+  if(conflict.el){
+    jumpToDoc(conflict.el.closest(".comparison"));
+    conflict.el.closest(".comparison").querySelector(".comparison-conflict button")?.focus({preventScroll:true});
+  }else{
+    const row=$("editConflicts").children[blockConflicts.indexOf(conflict)];
+    if(row){
+      jumpToDoc(row);
+      row.querySelector("button")?.focus({preventScroll:true});
+    }
+  }
+}
+function renderHistoryReview(){
+  if(mode!=="hist")return;
+  const groups=$("reviewGroups");
+  const open=new Map([...groups.children].map(element=>[element.dataset.kind,element.open]));
+  const issues=new Map();
+  for(const entry of rendered.issues){
+    const key=entry.kind+":"+entry.f;
+    if(issues.has(key))issues.get(key).titles.add(entry.t);
+    else issues.set(key,{...entry,titles:new Set([entry.t]),sheets:issueDocuments(entry.f)});
+  }
+  $("reviewDocumentList").replaceChildren(...docSheets.map(sheet=>{
+    const checks=[...issues.values()].filter(issue=>issue.sheets.includes(sheet)).length;
+    const conflicts=blockConflicts.filter(conflict=>conflict.doc==="hist/"+sheet.dataset.key).length;
+    const context=[
+      checks?checks+" "+plural(checks,"пункт для проверки","пункта для проверки","пунктов для проверки"):"",
+      conflicts?"есть конфликт черновика":""
+    ].filter(Boolean).join(" · ");
+    return reviewRow(reviewButton(sheet.dataset.title,()=>jumpToDoc(sheet)),context);
+  }));
+  $("reviewDocuments").hidden=!docSheets.length;
+  const sections=[];
+  for(const [kind,title] of [["missing","Не заполнено"],["check","Проверьте"],["conflict","Конфликт ручных правок"]]){
+    const rows=[...issues.values()].filter(issue=>issue.kind===kind).map(issue=>
+      reviewRow(reviewButton([...issue.titles].join(" · "),()=>jumpToField(issue.f)),
+        [...new Set(issue.sheets.map(sheet=>sheet.dataset.title))].join(" · ")));
+    if(kind==="conflict"){
+      for(const conflict of blockConflicts){
+        rows.push(reviewRow(reviewButton(conflict.label,()=>jumpToConflict(conflict)),conflict.title));
+      }
+    }
+    if(!rows.length)continue;
+    const details=document.createElement("details");
+    const summary=document.createElement("summary");
+    const list=document.createElement("ul");
+    summary.textContent=title+" · "+rows.length;
+    details.dataset.kind=kind;
+    details.open=open.get(kind)??true;
+    list.append(...rows);
+    details.append(summary,list);
+    sections.push(details);
+  }
+  groups.replaceChildren(...sections);
+  if(!$("exportProblem").hidden)showExportProblem(exportBlocker());
+}
+$("openReview").addEventListener("click",openReview);
+$("reviewCase").addEventListener("click",()=>{
+  flushPreview();
+  if(mobilePositions.docs) setMobileView("docs");
+  else openReview();
+});
 function renderBlockConflicts(){
   $("editBanner").hidden=!blockConflicts.length;
   $("editText").textContent="Проверьте ручные правки: исходные данные изменились.";
@@ -2234,12 +2375,27 @@ function renderBlockConflicts(){
     row.className="edit-conflict";
     const name=document.createElement("span");
     name.textContent=conflict.title+" · "+conflict.label;
+    if(!conflict.el&&mode==="hist")name.textContent+=" · исходный абзац отсутствует";
     row.append(name);
     if(conflict.el){
       const keep=document.createElement("button");
       keep.type="button"; keep.className="tbtn"; keep.dataset.keep=String(i);
       keep.textContent="Оставить правку";
       row.append(keep);
+      if(mode==="hist"){
+        const use=document.createElement("button");
+        use.type="button"; use.className="tbtn"; use.dataset.use=String(i);
+        use.textContent="Взять новый вариант";
+        row.append(use);
+      }
+    }else if(mode==="hist"){
+      const previous=document.createElement("details");
+      const summary=document.createElement("summary");
+      const text=document.createElement("pre");
+      summary.textContent="Посмотреть мою правку";
+      text.textContent=safeDocument(conflict.edit.html).textContent;
+      previous.append(summary,text);
+      row.append(previous);
     }
     const reset=document.createElement("button");
     reset.type="button"; reset.className="tbtn"; reset.dataset.reset=String(i);
@@ -2248,11 +2404,17 @@ function renderBlockConflicts(){
     return row;
   }));
   document.body.classList.toggle("export-conflict",!!blockConflicts.length);
+  renderHistoryReview();
 }
 $("editConflicts").addEventListener("click",e=>{
   const btn=e.target.closest("button");
   if(!btn)return;
-  const conflict=blockConflicts[Number(btn.dataset.keep??btn.dataset.reset)];
+  const conflict=blockConflicts[Number(btn.dataset.keep??btn.dataset.reset??btn.dataset.use)];
+  if(!conflict)return;
+  if(btn.dataset.use!==undefined){
+    conflict.el.closest(".comparison").querySelector(".accept-block").click();
+    return;
+  }
   const edits=docEdits.get(conflict.doc);
   if(btn.dataset.keep!==undefined){
     conflict.edit.base=conflict.el.dataset.base;
@@ -2264,6 +2426,13 @@ $("editConflicts").addEventListener("click",e=>{
 });
 function showParts(parts,anchor){
   const docs=$("docs"), present=new Set();
+  const openCandidates=new Map();
+  if(mode==="hist"){
+    for(const sheet of docs.querySelectorAll(".sheet")){
+      const open=[...sheet.querySelectorAll(".candidate[open]")].map(panel=>panel.nextElementSibling.dataset.block);
+      openCandidates.set(sheet.dataset.key,new Set(open));
+    }
+  }
   docs.replaceChildren(safeDocument(parts.join("")));
   blockConflicts=[];
   docs.querySelectorAll(".sheet").forEach(sheet=>{
@@ -2323,9 +2492,32 @@ function showParts(parts,anchor){
         edits?.delete(id);
         blockConflicts=blockConflicts.filter(conflict=>conflict.doc!==doc||conflict.id!==id);
         draft.classList.remove("block-conflict");
+        draft.closest(".comparison").querySelector(".comparison-conflict")?.remove();
         commitBlock(draft);
         renderBlockConflicts();
       });
+      if(openCandidates.get(sheet.dataset.key)?.has(id))blank.previousElementSibling.open=true;
+      if(mode==="hist"&&blank.classList.contains("block-conflict")){
+        const row=blank.closest(".comparison");
+        const actions=document.createElement("div");
+        actions.className="comparison-conflict";
+        const candidatePanel=row.querySelector(".candidate");
+        candidatePanel.open=true;
+        actions.append(
+          reviewButton("Оставить мою правку",()=>{
+            const currentEdit=edits.get(id);
+            currentEdit.base=blank.dataset.base;
+            currentEdit.caseKey=rendered.caseKey;
+            blockConflicts=blockConflicts.filter(item=>item.doc!==doc||item.id!==id);
+            blank.classList.remove("block-conflict");
+            actions.remove();
+            renderBlockConflicts();
+            blank.focus({preventScroll:true});
+          }),
+          reviewButton("Взять новый вариант",()=>candidatePanel.querySelector(".accept-block").click())
+        );
+        row.append(actions);
+      }
     });
     for(const [id,edit] of edits||[]){
       if(![...sheet.querySelectorAll("[data-block]")].some(el=>el.dataset.block===id))
@@ -2343,12 +2535,12 @@ function showParts(parts,anchor){
     empty.textContent=mode==="exam"?"Добавьте осмотр в карточке случая.":"Выберите операцию, чтобы собрать документы.";
     docs.append(empty);
   }
+  buildNav(anchor);
   renderBlockConflicts();
   const issues=rendered.issues.length;
   setStatus(parts.length?parts.length+" "+plural(parts.length,"документ","документа","документов")
-    +(issues?" · К проверке "+issues:" · Сверьте черновик"):"");
+    +(mode==="exam"?(issues?" · К проверке "+issues:" · Сверьте черновик"):""):"");
   document.querySelectorAll("[data-view=docs]").forEach(b=>b.textContent=parts.length?"Документы · "+parts.length:"Документы");
-  buildNav(anchor);
 }
 function generate(){
   renderLibraryFields();
@@ -2434,6 +2626,7 @@ function commitBlock(el){
     if(!edits.size)docEdits.delete(doc);
     blockConflicts=blockConflicts.filter(x=>x.doc!==doc||x.id!==id);
     el.classList.remove("block-conflict");
+    el.closest(".comparison").querySelector(".comparison-conflict")?.remove();
     renderBlockConflicts();
     return;
   }
@@ -2441,22 +2634,57 @@ function commitBlock(el){
   const pending=blockConflicts.find(x=>x.doc===doc&&x.id===id);
   if(pending)pending.edit=edits.get(id);
   el.dataset.modified="true";
+  if(mode==="hist"&&!$("exportProblem").hidden)showExportProblem(exportBlocker());
 }
 function regenerate(){generate();toast("Документы обновлены");}
 $("gen").addEventListener("click",regenerate);
+$("libraryFields").addEventListener("input",schedule);
 window.addEventListener("beforeunload",e=>{if(docEdits.size){e.preventDefault();e.returnValue="";}});
 $("togglePanel").addEventListener("click",()=>document.body.classList.toggle("collapsed"));
+const mobilePositions={data:null,docs:null};
 function setMobileView(view){
+  const current=document.body.dataset.mobile;
+  if(mode==="hist"&&view!==current&&compactReader.matches){
+    mobilePositions[current]={top:(current==="docs"?preview:dataScroller).scrollTop};
+    if(current==="docs"&&docSheets[0]?.getBoundingClientRect().top<=readingLine()+1){
+      const sheet=currentSheet();
+      if(sheet)Object.assign(mobilePositions.docs,{key:sheet.dataset.key,offset:sheet.getBoundingClientRect().top-readingLine()});
+    }
+  }
   document.body.dataset.mobile=view;
+  if(mode==="hist"&&view!==current&&compactReader.matches){
+    const saved=mobilePositions[view];
+    const sheet=docSheets.find(item=>item.dataset.key===saved?.key);
+    if(sheet)jumpToDoc(sheet,saved.offset);
+    else (view==="docs"?preview:dataScroller).scrollTo({top:saved?.top??0,behavior:"instant"});
+  }
   if(view==="docs")scheduleDocNav();
   document.querySelectorAll("[data-view]").forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.view===view)));
 }
 document.querySelector(".mobile-view").addEventListener("click",e=>{
   const btn=e.target.closest("[data-view]");
-  if(btn){setMobileView(btn.dataset.view);window.scrollTo(0,0);}
+  if(!btn)return;
+  if(btn.dataset.view==="docs")flushPreview();
+  setMobileView(btn.dataset.view);
+  if(mode==="exam")window.scrollTo(0,0);
 });
+function trackKeyboard(){
+  const viewport=window.visualViewport;
+  const field=document.activeElement;
+  const editing=field?.matches("input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]");
+  const open=!!(compactReader.matches&&editing&&viewport&&innerHeight-viewport.height>120);
+  const wasOpen=document.body.classList.contains("keyboard-open");
+  document.body.classList.toggle("keyboard-open",open);
+  if(open)document.body.style.setProperty("--history-viewport",viewport.height+"px");
+  else document.body.style.removeProperty("--history-viewport");
+  if(open&&!wasOpen&&mode==="hist")field.scrollIntoView({block:"center",behavior:"instant"});
+}
+window.visualViewport?.addEventListener("resize",trackKeyboard);
+document.addEventListener("focusin",trackKeyboard);
+document.addEventListener("focusout",()=>requestAnimationFrame(trackKeyboard));
 function jumpToField(id){
   let field=$(id);
+  if(field?.hidden&&field.dataset.for)field=$(field.dataset.for);
   if(!field)return;
   document.body.classList.remove("collapsed");
   setMobileView("data");
@@ -2464,6 +2692,7 @@ function jumpToField(id){
     if(node.matches("details"))node.open=true;
     if(node.classList.contains("opgroup"))node.classList.remove("collapsed");
   }
+  if(field.matches("details"))field=field.querySelector(":scope > summary")||field;
   if(["lipoZones","ops2List","recMed","exList"].includes(id))field=field.querySelector("input,button")||field;
   field.scrollIntoView({behavior:"smooth",block:"center"});
   field.focus({preventScroll:true});
@@ -2505,6 +2734,8 @@ const PATIENT_DEFAULTS={fio:"",card:"",dob:"",height:"",weight:"",anamnesis:"",l
 $("newPatient").addEventListener("click",()=>{
   if((docEdits.size||val("fio")||val("card")||val("labs")||val("anamnesis")||val("customName")||val("customProtocol"))
     &&!confirm("Начать новый случай? Текущие данные и правки будут очищены."))return;
+  mobilePositions.data=null;
+  mobilePositions.docs=null;
   docEdits.clear();
   dxRecords.clear();
   Object.entries(PATIENT_DEFAULTS).forEach(([id,v])=>$(id).value=v);
@@ -2795,7 +3026,8 @@ document.addEventListener("copy",e=>{
   }
   const box=document.createElement("div");
   box.appendChild(r.cloneContents());
-  box.querySelectorAll(".doctag,.candidate").forEach(t=>t.remove());
+  box.querySelectorAll(".doctag").forEach(t=>t.remove());
+  stripReviewChrome(box);
   box.querySelectorAll(".docbody").forEach((b,i)=>{if(i>0)markBreak(b);});
   e.clipboardData.setData("text/html",wrapWordHtml(stripBg(box.innerHTML)));
   e.clipboardData.setData("text/plain",[...box.childNodes].map(node=>node.textContent).join("\n"));
@@ -2826,14 +3058,17 @@ document.addEventListener("click",e=>{if(!e.target.closest("#settingsPop,#settin
 function renderSelChips(){
   const keys=cardInputs().filter(i=>i.checked).map(i=>i.value).sort((a,b)=>(OPS[a].nord??OPS[a].order)-(OPS[b].nord??OPS[b].order));
   const lbl=k=>k==="lipo"?"Липосакция"+(lipoZoneIds().length?": "+lipoZoneIds().map(id=>LIPO_ZONE_BY_ID[id].label.split(" (")[0].toLowerCase()).join(", "):" (зоны не выбраны)"):OPS[k].label;
-  $("selOps").innerHTML=keys.map(k=>'<span class="selchip" data-k="'+k+'"><span class="t">'+esc(lbl(k))+'</span><button type="button" title="Убрать" data-k="'+k+'">×</button></span>').join("");
-  $("selOps").hidden=!keys.length;
+  const other=[customName(),extOn?val("extOp"):""].filter(Boolean);
+  $("selOps").innerHTML=keys.map(k=>'<span class="selchip" data-k="'+k+'"><span class="t">'+esc(lbl(k))+'</span><button type="button" title="Убрать операцию" data-k="'+k+'">×</button></span>').join("")
+    +other.map(label=>'<span class="selchip"><span class="t">'+esc(label)+'</span></span>').join("");
+  $("selOps").hidden=!keys.length&&!other.length;
 }
 $("selOps").addEventListener("click",e=>{
   const b=e.target.closest("button[data-k]");
   if(b){const i=cardInputs().find(x=>x.value===b.dataset.k);if(i){i.checked=false;if(i.value==="lipo")document.querySelectorAll("#lipoZones input").forEach(z=>z.checked=false);}onOpsChange();return;}
   const c=e.target.closest(".selchip"); if(!c)return;
   const w=opsBox.querySelector('.op-wrap[data-k="'+c.dataset.k+'"]'); if(!w)return;
+  $("secOps").open=true;
   const g=w.closest(".opgroup"); g.classList.remove("collapsed"); g.dataset.user="1";
   w.scrollIntoView({behavior:"smooth",block:"center"});
 });
@@ -3217,6 +3452,9 @@ function setMode(m){
   if(m===mode)return;
   mode=m;
   document.body.classList.toggle("mode-exam",m==="exam");
+  $("docxBtn").querySelector(".lbl-t").textContent=m==="exam"?"Скачать DOCX":"Скачать комплект DOCX";
+  if(m==="exam")$("secOps").before($("secPatient"));
+  else $("secPatient").before($("secOps"));
   document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on",b.dataset.m===m));
   $("secTeam").querySelector(".sec-title").textContent=m==="exam"?"Врач":"Бригада";
   if(m==="exam"){

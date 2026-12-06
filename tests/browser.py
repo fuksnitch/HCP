@@ -141,6 +141,55 @@ def main():
             owner.goto(base + "/admin")
             owner.locator("#password").fill(PASSWORD)
             owner.get_by_role("button", name="Войти").click()
+            expect(owner.locator("#editor")).to_be_visible()
+            # This fixture represents a rule that was imported before the visual editor existed.
+            existing = owner.request.get(base + "/api/admin/library").json()
+            legacy_rules = [{"target":"tail","text":"Синтетическое старое правило"},
+                            {"target":"protocol","find":"Неприменимая фраза","text":"Другое старое правило"}]
+            original_mastopexy = next(op for op in existing["library"]["operations"] if op["id"] == "mastopexy")
+            original_mastopexy["rules"] = legacy_rules
+            assert owner.request.put(base + "/api/admin/draft", headers=HEADERS,
+                                     data={"revision":existing["revision"],"library":existing["library"]}).ok
+            owner.reload()
+            owner.locator("#operations").select_option("mastopexy")
+            owner.locator("#duplicate").click()
+            visual_id = owner.locator("#op-id").input_value()
+            owner.locator("#op-label").fill("Синтетическая мастопексия с визуальным вариантом")
+            variants = owner.locator("#operation-variants")
+            variants.locator("summary").click()
+            assert variants.get_by_text("Правило 1 из JSON сохранено на своём месте.").is_visible()
+            assert variants.get_by_text("Правило 2 из JSON сохранено на своём месте.").is_visible()
+            variants.get_by_role("button", name="Добавить поле").click()
+            variants.get_by_label("Название поля").fill("Синтетический вариант")
+            variants.get_by_label("Вариант 2", exact=True).fill("Добавить абзац")
+            variants.get_by_role("button", name="Добавить условие").click()
+            variants.get_by_role("combobox", name="равно", exact=True).select_option("variant_2")
+            variants.get_by_label("Абзац для варианта").fill("Синтетический условный абзац.")
+            assert owner.locator("#op-rules").is_hidden()
+            with owner.expect_popup() as popup:
+                owner.locator("#preview").click()
+            working = popup.value
+            expect(working.locator("#libraryVersion")).to_have_text("Предпросмотр несохранённых правок")
+            inactive = operations(working, [visual_id])["protocol"]
+            assert "Синтетический условный абзац." not in inactive
+            active = working.locator(f'[id^="opt_{visual_id}_field_"]').evaluate("""field=>{
+              field.value="variant_2";
+              field.dispatchEvent(new Event("change",{bubbles:true}));
+              document.querySelector("#gen").click();
+              return document.querySelector("#proto").value;
+            }""")
+            assert "Синтетический условный абзац." in active
+            assert all(line.lower() in active.lower() for line in inactive.splitlines())
+            working.close()
+            before_save = owner.request.get(base + "/api/admin/library").json()
+            assert all(op["id"] != visual_id for op in before_save["library"]["operations"])
+            owner.locator("#save").click()
+            expect(owner.locator("#notice")).to_have_text("Черновик сохранён.")
+            visual = owner.request.get(base + "/api/admin/library").json()["library"]
+            assert next(op for op in visual["operations"] if op["id"] == "mastopexy") == original_mastopexy
+            visual_rules = next(op for op in visual["operations"] if op["id"] == visual_id)["rules"]
+            assert visual_rules[:2] == legacy_rules and len(visual_rules) == 3
+
             owner.locator("#operations").select_option("mastopexy")
             expect(owner.locator("#op-opts")).to_be_hidden()
             expect(owner.locator("#import")).to_be_hidden()
@@ -156,15 +205,16 @@ def main():
             owner.locator("#op-protocol").fill("Синтетический протокол новой операции.")
             owner.locator("#operations").select_option("hardware_rem")
             owner.locator("#op-protocol").fill("Синтетический единый протокол.")
-            owner.locator("#operation-settings summary").click()
+            owner.locator("#operation-settings > summary").click()
             owner.locator("#op-fixedProtocol").check()
             owner.locator("#operations").select_option("mastopexy_aug")
             owner.locator("#duplicate").click()
             operation_id = owner.locator("#op-id").input_value()
             owner.locator("#op-label").fill("Синтетическая мастопексия с имплантами")
             owner.locator("#op-protocol").fill("Синтетический протокол базового варианта.")
-            owner.locator("#operation-settings summary").click()
+            owner.locator("#operation-settings > summary").click()
             owner.locator("#op-name").fill("синтетическая мастопексия с имплантами")
+            owner.locator("#operation-json summary").click()
             owner.locator("#op-opts").fill(json.dumps([
                 {"id":"test_flag","type":"check","label":"Вариант синтетического примера","def":False},
                 {"id":"test_text","type":"text","label":"Параметр примера","def":"","showWhen":{"field":"test_flag","equals":True}},
@@ -224,7 +274,7 @@ def main():
             expect(option).to_be_visible()
             option.fill("синтетическое значение")
             public.get_by_text("Примечание к примеру", exact=True).locator("input").fill("Синтетическая заметка команды")
-            public.locator("#gen").click()
+            public.locator("#reviewCase").click()
             expect(public.locator("#proto")).to_have_value("Под общей анестезией после трехкратной обработки операционного поля растворами антисептиков синтетический протокол варианта: синтетическое значение.")
             public.locator('.mobile-view [data-view="docs"]').click()
             protocol = public.locator('.sheet[data-key="operation"]')
@@ -247,6 +297,22 @@ def main():
             with public.expect_download() as info:
                 public.locator("#docxBtn").click()
             verify_docx(info.value.path())
+            colleague.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
+            public.locator("#copyAll").click()
+            expect(public.locator("#toast")).to_have_text("Документы скопированы")
+            copied = public.evaluate("navigator.clipboard.readText()")
+            assert "Синтетический <текст>" in copied
+            assert "Синтетическая заметка команды" not in copied and "Вариант из шаблона" not in copied
+            copied_html = public.evaluate("""async () => {
+              const items = await navigator.clipboard.read();
+              const item = items.find(item=>item.types.includes("text/html"));
+              return (await item.getType("text/html")).text();
+            }""")
+            assert "data-base" not in copied_html and "Синтетическая заметка команды" not in copied_html
+            public.emulate_media(media="print")
+            assert protocol.locator(".candidate").first.is_hidden()
+            assert protocol.locator("[data-block][data-modified]").is_visible()
+            public.emulate_media(media="screen")
             assert all(method == "GET" and body is None for method, _, body in requests)
             assert all("параметр" not in url and "синтетическое" not in url for _, url, _ in requests)
             assert public.evaluate("({local:localStorage.length, session:sessionStorage.length})") == {"local": 0, "session": 0}
@@ -259,6 +325,7 @@ def main():
                 owner.locator("#export").click()
             imported = json.loads(info.value.path().read_text())
             assert imported == published["library"]
+            assert next(op for op in imported["operations"] if op["id"] == visual_id)["rules"] == visual_rules
             imported["operations"][0]["label"] += " (импорт)"
             owner.locator("#import").set_input_files({
                 "name": "test.json", "mimeType": "application/json",
@@ -266,6 +333,8 @@ def main():
             })
             expect(owner.locator("#notice")).to_have_text("Файл проверен и сохранён как черновик.")
             assert api.get(base + "/api/library").json() == published
+            after_import = owner_api.get(base + "/api/admin/library").json()["library"]
+            assert next(op for op in after_import["operations"] if op["id"] == visual_id)["rules"] == visual_rules
             stale = owner_api.post(base + "/api/admin/publish", headers=HEADERS,
                                    data={"revision":owner_api_state["revision"]})
             assert stale.status == 409

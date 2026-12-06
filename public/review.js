@@ -164,18 +164,32 @@ export function compareBlock(draft, candidate, id, onAccept) {
   panel.append(title, candidate, button);
   draft.before(row);
   row.append(panel, draft);
+  if (!document.body.classList.contains("mode-exam")) {
+    const status = document.createElement("span");
+    status.className = "comparison-status";
+    status.setAttribute("aria-hidden", "true");
+    row.append(status);
+  }
   if (draft.isContentEditable) {
     draft.setAttribute("aria-label", "Черновик · " + id);
     draft.setAttribute("role", "textbox");
   }
 }
 
+export function stripReviewChrome(copy) {
+  copy.querySelectorAll(".candidate, .comparison-status, .comparison-conflict").forEach(element => element.remove());
+  copy.querySelectorAll(".comparison").forEach(element => element.replaceWith(...element.childNodes));
+  for (const element of copy.querySelectorAll("[contenteditable], [data-block]")) {
+    for (const attribute of ["contenteditable", "aria-label", "role", "data-block", "data-base", "data-empty", "data-modified"]) {
+      element.removeAttribute(attribute);
+    }
+  }
+}
+
 export function exportBody(body) {
   const copy = body.cloneNode(true);
   if (body.closest(".caprini-sheet")) copy.classList.add("word-caprini");
-  copy.querySelectorAll(".candidate").forEach(element => element.remove());
-  copy.querySelectorAll(".comparison").forEach(element => element.replaceWith(...element.childNodes));
-  copy.querySelectorAll("[contenteditable]").forEach(element => element.removeAttribute("contenteditable"));
+  stripReviewChrome(copy);
   for (const container of copy.querySelectorAll("div:has(> .caprini-layout)")) {
     container.replaceWith(container.querySelector(".caprini-layout"));
   }

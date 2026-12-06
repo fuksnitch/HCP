@@ -6,7 +6,7 @@ export const routes = new Map([
   ["/", ["home.html", "text/html"]], ["/builder", ["builder.html", "text/html"]],
   ["/preview", ["builder.html", "text/html"]], ["/admin", ["admin.html", "text/html"]],
   ...["builder.css", "review.css", "site.css"].map(file => ["/" + file, [file, "text/css"]]),
-  ...["bootstrap", "engine", "review", "word-runs", "snapshot", "admin"].map(name =>
+  ...["bootstrap", "engine", "review", "word-runs", "snapshot", "admin", "admin-variants"].map(name =>
     ["/" + name + ".js", [name + ".js", "text/javascript"]]),
 ]);
 

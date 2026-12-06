@@ -12,7 +12,8 @@
     "test": "node --test tests/*.test.js",
     "test:browser": "python3 tests/browser.py",
     "build:hosted": "node tools/build-hosted.js",
-    "build:pages": "node tools/build-pages.js"
+    "build:pages": "node tools/build-pages.js",
+    "test:mobile": "python3 tests/mobile.py"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
